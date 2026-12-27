@@ -1,0 +1,19 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "generate:commit-hash": {},
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
+    },
+    "build:desktop": {},
+    "build:desktop:unsigned": {},
+    "start:canary": {},
+    "build:canary": {},
+    "start": {
+      "cache": false,
+      "persistent": true
+    }
+  }
+}

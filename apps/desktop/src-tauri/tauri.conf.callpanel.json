@@ -1,0 +1,17 @@
+{
+  "productName": "VoxLookout",
+  "version": "0.6.6",
+  "build": {
+    "beforeBuildCommand": "node ../../node_modules/vite/bin/vite.js build --mode callpanel"
+  },
+  "bundle": {
+    "createUpdaterArtifacts": false,
+    "icon": [
+      "icons/voxlookout/32x32.png",
+      "icons/voxlookout/128x128.png",
+      "icons/voxlookout/128x128@2x.png",
+      "icons/voxlookout/icon.icns",
+      "icons/voxlookout/icon.ico"
+    ]
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "name": "overlayed-root",
+  "private": true,
+  "scripts": {
+    "start": "turbo start",
+    "start:canary": "turbo run start:canary",
+    "desktop": "pnpm turbo run start --filter=desktop",
+    "build": "turbo run build",
+    "build:desktop": "turbo run build:desktop",
+    "build:desktop:unsigned": "turbo run build:desktop:unsigned",
+    "build:canary": "turbo run build:canary",
+    "check:format": "turbo run check:format",
+    "clean": "turbo run clean && rm -rf node_modules .turbo",
+    "lint": "turbo run lint",
+    "format": "turbo run format",
+    "dl-contrib": "tsx scripts/generate-contributors.ts"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@actions/github": "^6.0.0",
+    "@aws-sdk/client-s3": "^3.738.0",
+    "dotenv": "^16.4.7",
+    "eslint": "^9.19.0",
+    "lint": "workspace:*",
+    "octokit": "^4.1.0",
+    "prettier": "^3.4.2",
+    "tsconfig": "workspace:*",
+    "tsx": "^4.19.2",
+    "turbo": "^2.3.4",
+    "typescript": "5.4.5"
+  },
+  "packageManager": "pnpm@9.1.1"
+}

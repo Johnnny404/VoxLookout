@@ -1,0 +1,31 @@
+VoxLookout
+
+Bestehende Installationen mit VoxLookout-<Version>-Update.exe aktualisieren.
+VoxLookout vorher ueber sein Symbol neben der Uhr beenden. Es ist keine
+Deinstallation erforderlich; Einstellungen, Raenge und Bot-Token bleiben erhalten.
+
+Teilnehmerliste, Sprechanzeige, Beitritte und Austritte sowie manuelle Raenge pro Discord-Server.
+
+Vor der Installation bitte das bisherige Overlayed ueber sein Symbol neben der Uhr beenden.
+Discord kann weiterlaufen; dein laufender Sprachchat bleibt verbunden.
+
+Der Assistent installiert fuer dein Windows-Benutzerkonto. Du kannst den Zielordner und
+den Startmenue-Ordner waehlen, eine Desktop-Verknuepfung anlegen und optional den
+Start mit Windows einschalten. Autostart ist zunaechst ausgeschaltet.
+
+Falls die Microsoft Edge WebView2 Runtime fehlt, wird sie eingerichtet. Dafuer ist
+eine Internetverbindung erforderlich. Eine vorhandene Runtime wird weiterverwendet.
+
+Das installierte Original-Overlayed bleibt erhalten. VoxLookout und Original verwenden
+dieselben lokalen Einstellungen und dieselbe App-Anmeldung. Bitte nacheinander starten.
+
+Die manuelle Rollenverwaltung findest du unter Einstellungen / Raenge. Fuer die
+automatische Erfassung den eigenen Bot unter Einstellungen / Bot einrichten.
+Die Anleitung Bot-Einrichtung.md wird mitinstalliert. Der Token wird in der
+Windows-Anmeldeinformationsverwaltung gespeichert.
+
+Die Deinstallation entfernt die Programmdateien und die vom Setup angelegten
+Verknuepfungen. Deine gemeinsamen Overlayed-Einstellungen und Rollenzuordnungen bleiben erhalten.
+
+Dies ist eine Community-Anpassung von Overlayed, nicht eine offizielle Veroeffentlichung
+des Overlayed-Teams. Die AGPL-3.0-Lizenz und der vollstaendige Quellcode werden mitinstalliert.

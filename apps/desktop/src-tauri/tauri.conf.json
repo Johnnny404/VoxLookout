@@ -1,0 +1,64 @@
+{
+  "$schema": "../node_modules/@tauri-apps/cli/schema.json",
+  "build": {
+    "beforeDevCommand": "pnpm dev",
+    "beforeBuildCommand": "pnpm build",
+    "frontendDist": "../dist",
+    "devUrl": "http://localhost:1420"
+  },
+  "bundle": {
+    "createUpdaterArtifacts": "v1Compatible",
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/voxlookout/32x32.png",
+      "icons/voxlookout/128x128.png",
+      "icons/voxlookout/128x128@2x.png",
+      "icons/voxlookout/icon.icns",
+      "icons/voxlookout/icon.ico"
+    ],
+    "windows": {
+      "webviewInstallMode": {
+        "type": "offlineInstaller"
+      }
+    }
+  },
+  "productName": "VoxLookout",
+  "version": "0.6.6",
+  "identifier": "com.overlayed.dev",
+  "plugins": {},
+  "app": {
+    "windows": [
+      {
+        "fullscreen": false,
+        "resizable": true,
+        "minimizable": false,
+        "transparent": true,
+        "decorations": false,
+        "shadow": false,
+        "label": "main",
+        "title": "VoxLookout",
+        "width": 420,
+        "height": 600,
+        "minHeight": 106,
+        "minWidth": 64
+      },
+      {
+        "transparent": true,
+        "decorations": true,
+        "resizable": false,
+        "visible": false,
+        "label": "settings",
+        "url": "#settings",
+        "title": "VoxLookout - Einstellungen",
+        "width": 600,
+        "height": 480
+      }
+    ],
+    "withGlobalTauri": true,
+    "macOSPrivateApi": true,
+    "security": {
+      "csp": null
+    }
+  }
+}
