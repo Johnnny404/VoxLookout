@@ -4,7 +4,8 @@ import "core-js/full/bigint";
 
 import React from "react";
 import ReactDOM from "react-dom/client";
-import App from "./App";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+const App = React.lazy(() => (getCurrentWindow().label === "settings" ? import("./SettingsApp") : import("./App")));
 import { HashRouter } from "react-router-dom";
 import "./styles.css";
 import { ThemeProvider } from "./components/theme-provider";
@@ -15,7 +16,9 @@ ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
     <HashRouter>
       <TooltipProvider>
         <ThemeProvider defaultTheme="dark" storageKey="vite-ui-theme">
-          <App />
+          <React.Suspense fallback={null}>
+            <App />
+          </React.Suspense>
         </ThemeProvider>
       </TooltipProvider>
     </HashRouter>

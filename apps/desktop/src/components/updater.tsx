@@ -21,13 +21,22 @@ export const Updater = ({ update }: { update: AvailableUpdate }) => {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState("");
   useEffect(() => {
+    let disposed = false;
     const listeners = [
-      listen("show_update_modal", () => setOpen(true)),
+      listen("show_update_modal", () => {
+        setOpen(true);
+        void invoke("settings_take_update_request");
+      }).then(async unlisten => {
+        if (disposed) return unlisten;
+        if ((await invoke<boolean>("settings_take_update_request")) && !disposed) setOpen(true);
+        return unlisten;
+      }),
       listen<{ downloaded: number; total: number }>("voxlookout-update-progress", event => {
         setProgress(Math.min(100, Math.round((100 * event.payload.downloaded) / event.payload.total)));
       }),
     ];
     return () => {
+      disposed = true;
       listeners.forEach(listener => void listener.then(unlisten => unlisten()));
     };
   }, []);

@@ -11,6 +11,7 @@ mod commands;
 mod constants;
 mod hotkeys;
 mod placement;
+mod settings;
 mod tray;
 mod updates;
 mod window_custom;
@@ -22,7 +23,7 @@ use std::{
   str::FromStr,
   sync::{atomic::AtomicBool, Mutex},
 };
-use tauri::{generate_handler, menu::Menu, LogicalSize, Manager, Wry};
+use tauri::{generate_handler, menu::Menu, Emitter, Manager, Wry};
 use tauri_plugin_log::{Target, TargetKind};
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 use tray::Tray;
@@ -108,13 +109,7 @@ fn main() {
   #[cfg(not(debug_assertions))]
   {
     app = app.plugin(tauri_plugin_single_instance::init(|app, _, _| {
-      if let Some(settings) = app.get_webview_window(SETTINGS_WINDOW_NAME) {
-        for result in [settings.show(), settings.unminimize(), settings.set_focus()] {
-          if let Err(error) = result {
-            log::warn!("Could not bring settings forward after a second launch: {error}");
-          }
-        }
-      }
+      settings::open(app);
     }));
   }
 
@@ -131,6 +126,7 @@ fn main() {
   app = app
     .manage(bot::BotService::default())
     .manage(updates::UpdateService::default())
+    .manage(settings::SettingsState::default())
     .manage(Pinned(AtomicBool::new(false)))
     .manage(HideTaskbarWhenPinned(AtomicBool::new(false)))
     .manage(placement::PlacementState::default())
@@ -139,7 +135,6 @@ fn main() {
     .setup(move |app| {
       debug!("starting app...");
       let window = app.get_webview_window(MAIN_WINDOW_NAME).unwrap();
-      let settings = app.get_webview_window(SETTINGS_WINDOW_NAME).unwrap();
 
       info!("Log level set to: {log_level}");
       // the window should always be on top
@@ -149,9 +144,6 @@ fn main() {
       // set the document title for the main window
       // TODO: we could just get the tauri window title in js as an alternative?
       window.set_document_title("VoxLookout");
-
-      // set the document title for the settings window
-      settings.set_document_title("VoxLookout - Einstellungen");
 
       // setting this seems to fix windows somehow
       // NOTE: this might be a bug?
@@ -166,17 +158,10 @@ fn main() {
       #[cfg(debug_assertions)]
       {
         window.open_devtools();
-        settings.open_devtools();
       }
 
       // update the system tray
       Tray::update_tray(app.app_handle());
-
-      // NOTE: always force settings window to be a certain size
-      settings.set_size(LogicalSize {
-        width: SETTINGS_WINDOW_WIDTH,
-        height: SETTINGS_WINDOW_HEIGHT,
-      });
 
       Ok(())
     })
@@ -196,6 +181,7 @@ fn main() {
       simulate_error_screen,
       close_settings,
       open_settings,
+      settings::settings_take_update_request,
       set_hide_taskbar_when_pinned,
       open_config_dir,
       placement::get_monitors,
@@ -220,20 +206,24 @@ fn main() {
       {
         match we {
           WEvent::CloseRequested { api, .. } => {
-            if label == SETTINGS_WINDOW_NAME {
-              let win = app.get_webview_window(label.as_str()).unwrap();
-              win.hide().unwrap();
-            }
-
             if label == MAIN_WINDOW_NAME {
               // Save state on close
               app.save_window_state(StateFlags::POSITION | StateFlags::SIZE);
               std::process::exit(0);
-            } else {
+            } else if label != SETTINGS_WINDOW_NAME {
               api.prevent_close();
             }
           }
 
+          WEvent::Destroyed if label == SETTINGS_WINDOW_NAME => {
+            let _ = app.emit_to(MAIN_WINDOW_NAME, "settings-closed", ());
+            let app = app.clone();
+            tauri::async_runtime::spawn(async move {
+              if let Err(error) = hotkeys::suspend_hotkeys(app.clone(), app.state(), false).await {
+                log::warn!("Could not restore hotkeys after closing settings: {error}");
+              }
+            });
+          }
           WEvent::Resized(_) | WEvent::Moved(_) => {
             if label == MAIN_WINDOW_NAME && !app.state::<placement::PlacementState>().is_active() {
               // Also save state whenever the main window is moved or resized so

@@ -10,7 +10,7 @@ use anyhow::Result;
 use tauri_plugin_window_state::{AppHandleExt, StateFlags};
 
 use crate::{
-  commands, hotkeys, TrayMenu, MAIN_WINDOW_NAME, OVERLAYED, SETTINGS_WINDOW_NAME,
+  commands, hotkeys, TrayMenu, MAIN_WINDOW_NAME, OVERLAYED,
   TRAY_OPEN_DEVTOOLS_MAIN, TRAY_OPEN_DEVTOOLS_SETTINGS, TRAY_QUIT, TRAY_RELOAD, TRAY_SETTINGS,
   TRAY_SHOW_APP, TRAY_TOGGLE_PIN,
 };
@@ -82,10 +82,7 @@ impl Tray {
         window.eval("window.location.reload();").unwrap();
       }
       TRAY_SETTINGS => {
-        // find the settings window and show it
-        let settings_window = app.get_webview_window(SETTINGS_WINDOW_NAME).unwrap();
-        settings_window.show().unwrap();
-        settings_window.set_focus().unwrap();
+        crate::settings::open(app);
       }
       TRAY_OPEN_DEVTOOLS_MAIN => {
         let window = app.get_webview_window(MAIN_WINDOW_NAME).unwrap();
@@ -93,9 +90,10 @@ impl Tray {
         window.show().unwrap();
       }
       TRAY_OPEN_DEVTOOLS_SETTINGS => {
-        let window = app.get_webview_window(SETTINGS_WINDOW_NAME).unwrap();
-        window.open_devtools();
-        window.show().unwrap();
+        let app = app.clone();
+        tauri::async_runtime::spawn(async move {
+          if let Ok(window) = crate::settings::show(&app, false).await { window.open_devtools(); }
+        });
       }
       TRAY_QUIT => {
         // NOTE: we only save position and size so that StateFlags::FULLSCREEN is not saved, as

@@ -1,6 +1,6 @@
 [package]
 name = "overlayed"
-version = "0.6.6"
+version = "0.6.7"
 description = "VoxLookout voice call panel, based on Overlayed"
 authors = ["Team Overlayed"]
 license = "AGPL-3.0"

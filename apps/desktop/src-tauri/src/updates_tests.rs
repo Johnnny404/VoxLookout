@@ -9,7 +9,7 @@ fn manifest(version: &str) -> Manifest {
 #[test]
 fn release_channel_is_owned_and_has_a_valid_public_key() {
     assert_eq!(channel().unwrap().repository, "Johnnny404/VoxLookout");
-    assert_eq!(channel().unwrap().display_version, "Beta 0.0.1");
+    assert_eq!(channel().unwrap().display_version, "Beta 0.0.2");
 }
 
 #[test]
@@ -22,12 +22,56 @@ fn prepared_release_matches_the_pinned_production_key() {
     verify(&config.public_key, &signature, &bytes).unwrap();
     let manifest: Manifest = serde_json::from_slice(&bytes).unwrap();
     assert!(validate_manifest(&config, &manifest, "0.6.5").unwrap());
-    assert_eq!(manifest.display_version, "Beta 0.0.1");
+    assert_eq!(manifest.display_version, "Beta 0.0.2");
     let filename = manifest.url.rsplit('/').next().unwrap();
     let installer = std::fs::read(dir.join(filename)).unwrap();
     assert_eq!(installer.len(), manifest.size);
     assert!(installer.starts_with(b"MZ"));
     verify(&config.public_key, &manifest.signature, &installer).unwrap();
+    let key = public_key(&config.public_key).unwrap();
+    let signature = Signature::decode(&decoded(&manifest.signature).unwrap()).unwrap();
+    let mut download = VerifiedDownload::new(&key, &signature, manifest.size).unwrap();
+    for chunk in installer.chunks(8192) { download.write(&mut std::io::sink(), chunk).unwrap(); }
+    download.finish().unwrap();
+}
+
+#[test]
+fn streamed_downloads_verify_and_reject_corruption_truncation_and_overflow() {
+    let key = public_key(include_str!("../testdata/test-update.pub")).unwrap();
+    let signature = Signature::decode(&decoded(include_str!("../testdata/update-proof.txt.sig")).unwrap()).unwrap();
+    let bytes = include_bytes!("../testdata/update-proof.txt");
+    for chunk_size in [1, 7, 8192] {
+        let mut download = VerifiedDownload::new(&key, &signature, bytes.len()).unwrap();
+        let mut output = Vec::new();
+        for chunk in bytes.chunks(chunk_size) { download.write(&mut output, chunk).unwrap(); }
+        download.finish().unwrap();
+        assert_eq!(output, bytes);
+    }
+    let mut download = VerifiedDownload::new(&key, &signature, bytes.len()).unwrap();
+    let mut modified = bytes.to_vec(); modified[0] ^= 1;
+    download.write(&mut std::io::sink(), &modified).unwrap();
+    assert!(download.finish().is_err());
+    let mut download = VerifiedDownload::new(&key, &signature, bytes.len()).unwrap();
+    download.write(&mut std::io::sink(), &bytes[..bytes.len()-1]).unwrap();
+    assert!(download.finish().is_err());
+    let mut download = VerifiedDownload::new(&key, &signature, bytes.len()-1).unwrap();
+    let mut output = Vec::new();
+    assert!(download.write(&mut output, bytes).is_err());
+    assert!(output.is_empty());
+}
+
+#[test]
+fn unfinished_installers_are_closed_and_deleted() {
+    let path;
+    let dir;
+    {
+        let mut installer = InstallerFile::create("test-cleanup").unwrap();
+        path = installer.path.clone(); dir = installer.dir.clone();
+        installer.file.as_mut().unwrap().write_all(b"partial download").unwrap();
+        assert!(path.exists());
+    }
+    assert!(!path.exists());
+    assert!(!dir.exists());
 }
 
 #[test]

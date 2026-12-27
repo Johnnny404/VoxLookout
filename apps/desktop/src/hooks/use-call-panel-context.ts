@@ -9,8 +9,9 @@ export const usePublishCallPanelContext = () => {
     if (getCurrentWebviewWindow().label !== "main") return;
     let disposed = false;
     let previous = "";
+    let active = false;
     const publish = (force = false) => {
-      if (disposed) return;
+      if (disposed || !active) return;
       const state = useAppStore.getState();
       const context: CallPanelContext = {
         channel: state.currentChannel
@@ -24,6 +25,7 @@ export const usePublishCallPanelContext = () => {
         users: Object.values(state.users).map(user => ({ id: user.id, username: user.username })),
         automaticRanks: state.automaticRanks,
         botStatus: state.botStatus,
+        history: state.userHistory,
       };
       const serialized = JSON.stringify(context);
       if (!force && serialized === previous) return;
@@ -31,12 +33,21 @@ export const usePublishCallPanelContext = () => {
       void emitTo("settings", "call-panel-context", context).catch(() => {});
     };
     const unsubscribe = useAppStore.subscribe(() => publish());
-    const listener = listen("request-call-panel-context", () => publish(true));
-    publish(true);
+    const listeners = [
+      listen("request-call-panel-context", () => {
+        active = true;
+        publish(true);
+      }),
+      listen("settings-closed", () => {
+        active = false;
+        previous = "";
+      }),
+      listen("clear-call-history", () => useAppStore.getState().clearUserHistory()),
+    ];
     return () => {
       disposed = true;
       unsubscribe();
-      void listener.then(unlisten => unlisten());
+      listeners.forEach(listener => void listener.then(unlisten => unlisten()));
     };
   }, []);
 };

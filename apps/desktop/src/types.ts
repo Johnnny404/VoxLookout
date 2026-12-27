@@ -167,6 +167,7 @@ export interface ServerRankProfile {
 }
 
 export interface CallPanelContext {
+  history?: JoinHistoryLogUser[];
   channel: CurrentChannel | null;
   users: { id: string; username: string }[];
   automaticRanks?: AutomaticRanks | null;

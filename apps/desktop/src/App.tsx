@@ -2,7 +2,6 @@ import { Routes, Route, useLocation } from "react-router-dom";
 import { MainView } from "./views/main";
 import { ChannelView } from "./views/channel";
 
-import { SettingsView } from "./views/settings";
 import { ErrorView } from "./views/error";
 import { NavBar } from "./components/nav-bar";
 import { usePin } from "./hooks/use-pin";
@@ -20,6 +19,7 @@ import { cn } from "./utils/tw";
 import Config from "./config";
 import { invoke } from "@tauri-apps/api/core";
 import { usePublishCallPanelContext } from "./hooks/use-call-panel-context";
+import { useJoinNotifications } from "./hooks/use-join-notifications";
 import { useBotSync } from "./hooks/use-bot-sync";
 
 function App() {
@@ -27,6 +27,7 @@ function App() {
   useSocket();
   usePublishCallPanelContext();
   useBotSync();
+  useJoinNotifications();
 
   useEffect(() => {
     const styleForLog = "font-size: 20px; color: #00dffd";
@@ -44,7 +45,7 @@ function App() {
 
   const updates = useUpdate();
   const { update } = updates;
-  const { visible } = useAppStore();
+  const visible = useAppStore(state => state.visible);
 
   const { pin } = usePin();
   useStartPinned();
@@ -83,7 +84,6 @@ function App() {
           path="/channel"
           element={<ChannelView alignDirection={horizontal} anchored={anchored} displayOnly={displayOnly} />}
         />
-        <Route path="/settings" element={<SettingsView updates={updates} />} />
         <Route path="/error" element={<ErrorView anchored={anchored} />} />
       </Routes>
     </div>

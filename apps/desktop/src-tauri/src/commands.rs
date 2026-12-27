@@ -8,28 +8,16 @@ use tauri::{image::Image, menu::Menu, AppHandle, Emitter, Manager, State, Webvie
 use crate::{constants::*, HideTaskbarWhenPinned, Pinned, TrayMenu};
 
 #[tauri::command]
-pub fn open_settings(window: WebviewWindow, update: bool) {
-  let app = window.app_handle();
-  let settings_windows = app.get_webview_window(SETTINGS_WINDOW_NAME);
-  if let Some(settings_windows) = settings_windows {
-    settings_windows.show();
-    settings_windows.set_focus();
-    if update {
-      // emit to the settings window to show update
-      settings_windows
-        .emit_to(SETTINGS_WINDOW_NAME, SHOW_UPDATE_MODAL, ())
-        .unwrap();
-    }
-  }
+pub async fn open_settings(window: WebviewWindow, update: bool) -> Result<(), String> {
+  crate::settings::show(window.app_handle(), update).await.map(|_| ())
 }
 
 #[tauri::command]
-pub fn close_settings(window: WebviewWindow) {
-  let app = window.app_handle();
-  let settings_windows = app.get_webview_window(SETTINGS_WINDOW_NAME);
-  if let Some(settings_windows) = settings_windows {
-    settings_windows.hide();
+pub fn close_settings(window: WebviewWindow) -> Result<(), String> {
+  if let Some(settings) = window.app_handle().get_webview_window(SETTINGS_WINDOW_NAME) {
+    settings.close().map_err(|e| e.to_string())?;
   }
+  Ok(())
 }
 
 #[tauri::command]

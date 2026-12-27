@@ -37,3 +37,15 @@ VoxLookout ist weder ein offizielles Overlayed-Release noch mit Discord verbunde
 Die benoetigte lokale Discord-Anbindung nutzt weiterhin die Original-Overlayed-
 Infrastruktur. Der eigene Update-Kanal verwendet ausschliesslich dieses Repository
 und den fest eingebauten oeffentlichen VoxLookout-Signierschluessel.
+
+## Arbeitsspeicher
+
+Ab Beta 0.0.2 wird die Einstellungsansicht erst beim Oeffnen geladen und beim
+Schliessen freigegeben. Verlauf und Benachrichtigungen laufen im Hauptpanel weiter.
+Der Verlauf umfasst bis zu 100 Ereignisse der aktuellen Sitzung. Updates werden
+direkt auf die Festplatte geladen und vor dem Start signaturgeprueft.
+
+Im Task-Manager die gesamte VoxLookout-Gruppe inklusive WebView2 vergleichen,
+jeweils im selben Call und mit geschlossenen Einstellungen. Ein festes Maximum
+von 50-60 MB wird nicht zugesichert. Der Verbrauch haengt auch von Call-Groesse,
+Bildern und WebView2 ab.

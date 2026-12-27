@@ -1,5 +1,14 @@
 # VoxLookout
 
+## Beta 0.0.2 (interner Build 0.6.7)
+
+- Settings now create their WebView only when opened and release it when closed.
+- Separate panel and settings JavaScript entry points; the panel skips the settings interface.
+- Call context is sent only while settings are open. Join/leave history stays bounded to 100 entries in the main panel and survives reopening settings during the same session.
+- Join/leave notifications run in the main panel, with listener cleanup and permission handling.
+- Update installers stream to disk and are signature-verified without keeping the complete installer in RAM. Failed downloads are deleted.
+- A fixed 50-60 MB total RAM ceiling has not been demonstrated; include all WebView2 processes when measuring.
+
 ## Beta 0.0.1 (interner Build 0.6.6)
 
 - Automatic update checks on startup and every four hours through the own GitHub release channel.

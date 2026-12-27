@@ -24,7 +24,7 @@
     }
   },
   "productName": "VoxLookout",
-  "version": "0.6.6",
+  "version": "0.6.7",
   "identifier": "com.overlayed.dev",
   "plugins": {},
   "app": {
@@ -52,7 +52,8 @@
         "url": "#settings",
         "title": "VoxLookout - Einstellungen",
         "width": 600,
-        "height": 480
+        "height": 480,
+        "create": false
       }
     ],
     "withGlobalTauri": true,

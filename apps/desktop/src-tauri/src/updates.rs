@@ -1,6 +1,6 @@
 use std::{io::Write, time::{Duration, Instant, SystemTime, UNIX_EPOCH}};
 use base64::{engine::general_purpose::STANDARD, Engine};
-use minisign_verify::{PublicKey, Signature};
+use minisign_verify::{PublicKey, Signature, StreamVerifier};
 use reqwest::{redirect::Policy, Client};
 use semver::Version;
 use serde::{Deserialize, Serialize};
@@ -121,6 +121,84 @@ async fn download(client: &Client, url: &str, limit: usize, progress: Option<(&W
     Ok(bytes)
 }
 
+struct VerifiedDownload<'a> {
+    verifier: StreamVerifier<'a>,
+    expected: usize,
+    written: usize,
+}
+impl<'a> VerifiedDownload<'a> {
+    fn new(key: &'a PublicKey, signature: &'a Signature, expected: usize) -> Result<Self> {
+        Ok(Self { verifier: key.verify_stream(signature).map_err(|_| "Update-Signatur ist ungueltig.")?, expected, written: 0 })
+    }
+    fn write(&mut self, file: &mut impl Write, chunk: &[u8]) -> Result<()> {
+        if chunk.len() > self.expected.saturating_sub(self.written) { return Err("Update-Datei ist zu gross.".into()); }
+        file.write_all(chunk).map_err(|_| "Update-Datei konnte nicht gespeichert werden.")?;
+        self.verifier.update(chunk);
+        self.written += chunk.len();
+        Ok(())
+    }
+    fn finish(mut self) -> Result<()> {
+        if self.written != self.expected { return Err("Update-Datei ist unvollstaendig.".into()); }
+        self.verifier.finalize().map_err(|_| "Signaturpruefung fehlgeschlagen. Update wurde nicht gestartet.".into())
+    }
+}
+
+struct InstallerFile {
+    file: Option<std::fs::File>,
+    path: std::path::PathBuf,
+    dir: std::path::PathBuf,
+    keep: bool,
+}
+impl InstallerFile {
+    fn create(version: &str) -> Result<Self> {
+        let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| "Ungueltige Systemzeit.")?.as_nanos();
+        let dir = std::env::temp_dir().join(format!("VoxLookout-Update-{}-{stamp}", std::process::id()));
+        std::fs::create_dir(&dir).map_err(|_| "Update-Ordner konnte nicht erstellt werden.")?;
+        let mut result = Self { path: dir.join(format!("VoxLookout-{version}-Update.exe")), dir, file: None, keep: false };
+        result.file = Some(std::fs::OpenOptions::new().write(true).create_new(true).open(&result.path)
+            .map_err(|_| "Update-Datei konnte nicht gespeichert werden.")?);
+        Ok(result)
+    }
+}
+impl Drop for InstallerFile {
+    fn drop(&mut self) {
+        self.file.take();
+        if !self.keep {
+            let _ = std::fs::remove_file(&self.path);
+            let _ = std::fs::remove_dir(&self.dir);
+        }
+    }
+}
+
+async fn download_installer(client: &Client, manifest: &Manifest, key: &str, window: &WebviewWindow) -> Result<InstallerFile> {
+    let key = public_key(key)?;
+    let signature = Signature::decode(&decoded(&manifest.signature)?).map_err(|_| "Update-Signatur ist ungueltig.")?;
+    let mut verified = VerifiedDownload::new(&key, &signature, manifest.size)?;
+    let mut response = client.get(&manifest.url).timeout(Duration::from_secs(180)).send().await
+        .map_err(|_| "Update-Server ist gerade nicht erreichbar.")?;
+    if !response.status().is_success() { return Err("Update-Server konnte die Datei nicht liefern.".into()); }
+    if response.content_length().is_some_and(|size| size != manifest.size as u64) { return Err("Update-Dateigroesse stimmt nicht ueberein.".into()); }
+    let mut output = InstallerFile::create(&manifest.version)?;
+    let file = output.file.as_mut().unwrap();
+    let mut header = [0u8; 2];
+    let mut emitted = Instant::now();
+    while let Some(chunk) = response.chunk().await.map_err(|_| "Update-Download wurde unterbrochen.")? {
+        for (index, byte) in chunk.iter().take(2usize.saturating_sub(verified.written)).enumerate() {
+            header[verified.written + index] = *byte;
+        }
+        verified.write(file, &chunk)?;
+        if emitted.elapsed() > Duration::from_millis(100) || verified.written == manifest.size {
+            let _ = window.emit("voxlookout-update-progress", Progress { downloaded: verified.written, total: manifest.size });
+            emitted = Instant::now();
+        }
+    }
+    verified.finish()?;
+    if header != *b"MZ" { return Err("Update-Datei ist ungueltig.".into()); }
+    file.sync_all().map_err(|_| "Update-Datei konnte nicht gespeichert werden.")?;
+    output.file.take();
+    Ok(output)
+}
+
 #[tauri::command]
 pub async fn updates_status(window: WebviewWindow, state: State<'_, UpdateService>) -> Result<UpdateInfo> {
     allowed(&window, false)?;
@@ -160,24 +238,16 @@ pub async fn updates_install(window: WebviewWindow, state: State<'_, UpdateServi
     return Err("Diese Updates sind fuer Windows vorgesehen.".into());
     #[cfg(target_os = "windows")]
     {
-        use std::{fs, os::windows::process::CommandExt, process::Command};
+        use std::{os::windows::process::CommandExt, process::Command};
         let pending = state.0.lock().await;
         let manifest = pending.manifest.as_ref().ok_or("Bitte zuerst nach Updates suchen.")?;
         let channel = channel()?;
         if !validate_manifest(&channel, manifest, env!("CARGO_PKG_VERSION"))? { return Err("Update ist nicht neuer.".into()); }
-        let bytes = download(&client()?, &manifest.url, manifest.size, Some((&window, manifest.size))).await?;
-        if bytes.len() != manifest.size || !bytes.starts_with(b"MZ") { return Err("Update-Datei ist unvollstaendig.".into()); }
-        verify(&channel.public_key, &manifest.signature, &bytes)?;
-        let stamp = SystemTime::now().duration_since(UNIX_EPOCH).map_err(|_| "Ungueltige Systemzeit.")?.as_nanos();
-        let dir = std::env::temp_dir().join(format!("VoxLookout-Update-{}-{stamp}", std::process::id()));
-        fs::create_dir(&dir).map_err(|_| "Update-Ordner konnte nicht erstellt werden.")?;
-        let path = dir.join(format!("VoxLookout-{}-Update.exe", manifest.version));
-        let mut file = fs::OpenOptions::new().write(true).create_new(true).open(&path).map_err(|_| "Update-Datei konnte nicht gespeichert werden.")?;
-        file.write_all(&bytes).and_then(|_| file.sync_all()).map_err(|_| "Update-Datei konnte nicht gespeichert werden.")?;
-        drop(file);
+        let mut installer = download_installer(&client()?, manifest, &channel.public_key, &window).await?;
         window.app_handle().save_window_state(StateFlags::POSITION | StateFlags::SIZE).map_err(|_| "Fensterposition konnte nicht gespeichert werden.")?;
-        Command::new(&path).args(["/SILENT", "/NORESTART", "/SP-", "/AUTOUPDATE=1"])
+        Command::new(&installer.path).args(["/SILENT", "/NORESTART", "/SP-", "/AUTOUPDATE=1"])
             .creation_flags(0x08000000).spawn().map_err(|_| "Update konnte nicht gestartet werden. Bitte erneut versuchen.")?;
+        installer.keep = true;
         let app = window.app_handle().clone();
         std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(300)); app.exit(0); });
         Ok(())

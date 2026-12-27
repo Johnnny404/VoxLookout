@@ -2,68 +2,20 @@ import { Button } from "@/components/ui/button";
 import { Trash, PhoneOff, PhoneIncoming } from "lucide-react";
 import { cn } from "@/utils/tw";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { useEffect, useRef, useState } from "react";
-import { listen } from "@tauri-apps/api/event";
-import type { UnlistenFn } from "@tauri-apps/api/event";
-import { Event } from "@/constants";
 import { useToast } from "@/components/ui/use-toast";
-import { isPermissionGranted, requestPermission, sendNotification } from "@tauri-apps/plugin-notification";
+import { useCallPanelContext } from "@/hooks/use-call-panel-context";
+import { emitTo } from "@tauri-apps/api/event";
 import { Checkbox } from "@/components/ui/checkbox";
 import Config from "@/config";
-import type { JoinHistoryLogUser } from "@/types";
 import { useConfigValue } from "@/hooks/use-config-value";
 import { emit } from "@tauri-apps/api/event";
 
-const MAX_LOG_LENGTH = 420;
-
 export const JoinHistory = () => {
-  const [userLog, setUserLog] = useState<JoinHistoryLogUser[]>([]);
+  const { history: userLog = [] } = useCallPanelContext();
   const { value: joinHistoryNotifications } = useConfigValue("joinHistoryNotifications");
-
   const { toast } = useToast();
-  const notificationListener = useRef<Promise<UnlistenFn> | null>(null);
-  // NOTE: this might be considered a react ware crime
-  const notificationsEnabledRef = useRef(false);
-
-  useEffect(() => {
-    if (notificationListener.current) return;
-
-    // TODO: handle this better, maybe at the app level?
-    if (!isPermissionGranted()) {
-      console.log("Requesting notification permission 👌");
-      requestPermission();
-    } else {
-      console.log("Notification permission already granted!");
-    }
-
-    notificationListener.current = listen(Event.UserLogUpdate, event => {
-      const payload = event.payload as JoinHistoryLogUser;
-      const { event: eventType, username } = payload;
-      if (notificationsEnabledRef.current) {
-        const joinLeave = eventType === "leave" ? "left" : "joined";
-        // TODO: clicking this would be nice to pop open the join history tab
-        // BLOCKED: by https://github.com/tauri-apps/tauri/issues/3698
-        sendNotification({ title: "Join History", body: `${joinLeave.toUpperCase()} ${username}` });
-      }
-
-      setUserLog((prev: JoinHistoryLogUser[]) => {
-        const newLog = [...prev, payload];
-        if (newLog.length > MAX_LOG_LENGTH) {
-          newLog.shift();
-        }
-        return newLog;
-      });
-    });
-  }, []);
-
-  // keep the notifications toggle in sync with the config
-  useEffect(() => {
-    // HACK: add a ref to avoid stale closure
-    notificationsEnabledRef.current = joinHistoryNotifications;
-  }, [joinHistoryNotifications]);
-
   const resetUserLog = () => {
-    setUserLog([]);
+    void emitTo("main", "clear-call-history");
   };
 
   return (
@@ -95,7 +47,7 @@ export const JoinHistory = () => {
         </Button>
       </div>
       <div className="overflow-auto nice-scroll pb-4 h-[160px]">
-        {[...userLog].reverse().map((item, i) => {
+        {userLog.map((item, i) => {
           const timeInSeconds = Math.floor(item.timestamp / 1000);
           const userInfoString = `${item.username} (${item.event}) <@${item.id}> <t:${timeInSeconds}:R>`;
           const Icon = item.event === "join" ? PhoneIncoming : PhoneOff;
